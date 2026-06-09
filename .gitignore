@@ -1,0 +1,4 @@
+node_modules/
+data/
+.vercel/
+package-lock.json

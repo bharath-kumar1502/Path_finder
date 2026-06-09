@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AdaPath | Side-by-Side Pathfinding Visualizer</title>
+  <meta name="description" content="An interactive grid-based pathfinding visualizer comparing Dijkstra's Algorithm and A* Search side-by-side with live priority queues and Ada-inspired access controls.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="logo-section">
+      <h1>AdaPath <span>Visualizer v1.0</span></h1>
+    </div>
+    <div class="header-stats">
+      <button class="btn" id="theme-toggle" title="Toggle Theme" style="padding: 0.5rem; border-radius: 50%; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
+        <svg id="theme-icon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+          <!-- Populated dynamically via JS -->
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="app-container">
+    
+    <!-- Sidebar Control Panel -->
+    <aside class="control-panel">
+      
+      <!-- Primary Actions Card -->
+      <div class="card" id="actions-card">
+        <h3>Traversals</h3>
+        <div class="control-group">
+          <button class="btn btn-primary" id="btn-visualize" title="Run Dijkstra and A* in parallel">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            Run Algorithms
+          </button>
+          <button class="btn btn-danger" id="btn-reset" title="Reset algorithms state and grids">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89M9 11l3-3 3 3m-3-3v12"></path></svg>
+            Reset Visualization
+          </button>
+          <button class="btn" id="btn-clear-walls" title="Remove all walls and random weights">
+            Clear Obstacles
+          </button>
+        </div>
+      </div>
+
+      <!-- Settings Card -->
+      <div class="card" id="settings-card">
+        <h3>Configuration</h3>
+        <div class="control-group">
+          <!-- Weight selector -->
+          <div class="slider-container">
+            <label style="font-size: 0.8rem; color: var(--text-muted);">Weight Assignment</label>
+            <div class="toggle-group" id="weight-toggle">
+              <div class="toggle-option active" data-value="uniform">Uniform (1)</div>
+              <div class="toggle-option" data-value="random">Random (1-9)</div>
+            </div>
+          </div>
+
+          <!-- Speed controller -->
+          <div class="slider-container">
+            <div class="slider-labels">
+              <label>Animation Speed</label>
+              <span id="speed-label">Medium</span>
+            </div>
+            <input type="range" id="speed-slider" min="1" max="100" value="50" step="1">
+          </div>
+
+          <!-- View Toggle -->
+          <div class="slider-container">
+            <label style="font-size: 0.8rem; color: var(--text-muted);">View Mode</label>
+            <div class="toggle-group" id="view-toggle">
+              <div class="toggle-option active" data-value="comparison">Comparison</div>
+              <div class="toggle-option" data-value="dijkstra">Dijkstra</div>
+              <div class="toggle-option" data-value="astar">A*</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ada Access Types Card -->
+      <div class="card" id="access-types-card">
+        <h3>Ada Access Types</h3>
+        <div class="access-types-list">
+          <div class="access-type private" title="Private access nodes are walls - fully blocked.">
+            <div class="access-label">private</div>
+            <div class="access-desc">Wall Node</div>
+            <div class="access-count" id="count-private">0</div>
+          </div>
+          <div class="access-type public" title="Public access nodes are open space - traversable by tasks.">
+            <div class="access-label">public</div>
+            <div class="access-desc">Open Node</div>
+            <div class="access-count" id="count-public">400</div>
+          </div>
+          <div class="access-type protected" title="Protected access nodes have been visited or are part of the path.">
+            <div class="access-label">protected</div>
+            <div class="access-desc">Visited / Path</div>
+            <div class="access-count" id="count-protected">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Legends Card -->
+      <div class="card" id="legend-card">
+        <h3>Legend</h3>
+        <div class="legend-grid">
+          <div class="legend-item"><div class="legend-color start"></div> <span>Start</span></div>
+          <div class="legend-item"><div class="legend-color end"></div> <span>End</span></div>
+          <div class="legend-item"><div class="legend-color wall"></div> <span>Wall</span></div>
+          <div class="legend-item"><div class="legend-color weight"></div> <span>Weighted</span></div>
+          <div class="legend-item"><div class="legend-color visited-d"></div> <span>Visited (D)</span></div>
+          <div class="legend-item"><div class="legend-color visited-a"></div> <span>Visited (A*)</span></div>
+          <div class="legend-item"><div class="legend-color path-d"></div> <span>Path (D)</span></div>
+          <div class="legend-item"><div class="legend-color path-a"></div> <span>Path (A*)</span></div>
+        </div>
+      </div>
+
+      <!-- Developer Suite Card -->
+      <div class="card" id="developer-suite-card">
+        <h3>Developer Suite</h3>
+        <div class="control-group">
+          <!-- Save & Share Layout -->
+          <div class="slider-container" style="gap: 0.5rem;">
+            <button class="btn btn-primary" id="btn-save-layout" style="background: linear-gradient(135deg, #0284c7, #0369a1); font-size: 0.8rem; padding: 0.4rem 0.8rem;">
+              Save & Share Layout
+            </button>
+            <input type="text" id="share-link-input" readonly placeholder="Save to generate link" style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.4rem; color: var(--text-main); font-family: var(--font-mono); font-size: 0.7rem; width: 100%; text-align: center; outline: none;">
+          </div>
+          
+          <!-- Graph Exporter -->
+          <div class="slider-container">
+            <label style="font-size: 0.8rem; color: var(--text-muted);">Graph Export Format</label>
+            <select id="export-format-select" style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.4rem; color: var(--text-main); font-family: var(--font-sans); font-size: 0.8rem; outline: none; cursor: pointer;">
+              <option value="csv">Adjacency Matrix (CSV)</option>
+              <option value="json">Adjacency List (JSON)</option>
+              <option value="dot">Graphviz Script (DOT)</option>
+            </select>
+            <button class="btn" id="btn-export-graph" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">
+              Export Graph File
+            </button>
+          </div>
+          
+          <!-- Academic Report Trigger -->
+          <button class="btn btn-primary" id="btn-open-report" style="font-size: 0.8rem; padding: 0.4rem 0.8rem; background: linear-gradient(135deg, #4f46e5, #6366f1);" disabled>
+            Show Academic Report
+          </button>
+        </div>
+      </div>
+
+      <!-- Hover Adjacency Card -->
+      <div class="card" id="adjacency-card">
+        <h3>Hover Inspector</h3>
+        <div class="adjacency-info">
+          <div class="node-coords" id="hover-coords">Hover over a grid node</div>
+          <div class="adjacency-list" id="hover-adjacency-list">
+            <!-- Dynamically populated neighbors list -->
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Side-by-Side Comparison Workspace -->
+    <main class="visualization-area">
+      
+      <!-- Dijkstra Grid Panel -->
+      <section class="grid-panel dijkstra-panel">
+        <div class="grid-panel-header">
+          <div class="grid-panel-title">Dijkstra's Algorithm</div>
+          <div class="grid-panel-subtitle">Shortest Path Guaranteed</div>
+        </div>
+        
+        <!-- Grid Container -->
+        <div class="grid-wrapper">
+          <div class="node-grid" id="grid-dijkstra"></div>
+        </div>
+
+        <!-- Footers: Priority Queue & Stats -->
+        <div class="grid-panel-footer">
+          <div class="card pq-panel">
+            <h3>Priority Queue (Min Heap)</h3>
+            <div class="pq-list" id="pq-dijkstra">
+              <div class="pq-empty">Queue is empty</div>
+            </div>
+          </div>
+          <div class="card stats-panel">
+            <h3>Stats</h3>
+            <div class="stat-group">
+              <div class="stat-row"><span>Visited:</span> <span class="stat-val" id="stat-dijkstra-visited">0</span></div>
+              <div class="stat-row"><span>Path Length:</span> <span class="stat-val" id="stat-dijkstra-path">0</span></div>
+              <div class="stat-row"><span>Time:</span> <span class="stat-val" id="stat-dijkstra-time">0 ms</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- A* Grid Panel -->
+      <section class="grid-panel astar-panel">
+        <div class="grid-panel-header">
+          <div class="grid-panel-title">A* Search Algorithm</div>
+          <div class="grid-panel-subtitle">Heuristic: Manhattan Distance</div>
+        </div>
+
+        <!-- Grid Container -->
+        <div class="grid-wrapper">
+          <div class="node-grid" id="grid-astar"></div>
+        </div>
+
+        <!-- Footers: Priority Queue & Stats -->
+        <div class="grid-panel-footer">
+          <div class="card pq-panel">
+            <h3>Priority Queue (f = g + h)</h3>
+            <div class="pq-list" id="pq-astar">
+              <div class="pq-empty">Queue is empty</div>
+            </div>
+          </div>
+          <div class="card stats-panel">
+            <h3>Stats</h3>
+            <div class="stat-group">
+              <div class="stat-row"><span>Visited:</span> <span class="stat-val" id="stat-astar-visited">0</span></div>
+              <div class="stat-row"><span>Path Length:</span> <span class="stat-val" id="stat-astar-path">0</span></div>
+              <div class="stat-row"><span>Time:</span> <span class="stat-val" id="stat-astar-time">0 ms</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- Academic Report Modal -->
+  <div class="modal-overlay" id="report-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Graph Traversal Complexity Report</h2>
+        <button class="modal-close" id="btn-close-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.25rem;">
+          Detailed server-side complexity comparison of Dijkstra's Algorithm and A* Search (using Manhattan distance) on the current graph layout ($|V|=400$, including walls and weights).
+        </p>
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Performance Metric</th>
+              <th style="color: var(--color-dijkstra);">Dijkstra</th>
+              <th style="color: var(--color-astar);">A* Search</th>
+              <th>CS / Engineering Relevance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="metric-name">Vertices Visited ($|V_{visited}|$)</td>
+              <td id="report-d-visited" class="metric-val">0</td>
+              <td id="report-a-visited" class="metric-val">0</td>
+              <td class="metric-desc">Fewer visited vertices means less CPU execution overhead.</td>
+            </tr>
+            <tr>
+              <td class="metric-name">Edge Relaxations</td>
+              <td id="report-d-relaxations" class="metric-val">0</td>
+              <td id="report-a-relaxations" class="metric-val">0</td>
+              <td class="metric-desc">Relaxations occur when a shorter path to a neighbor is discovered.</td>
+            </tr>
+            <tr>
+              <td class="metric-name">Peak Heap Size</td>
+              <td id="report-d-heap" class="metric-val">0</td>
+              <td id="report-a-heap" class="metric-val">0</td>
+              <td class="metric-desc">Peak size of the Priority Queue. Measures auxiliary space complexity $O(W)$.</td>
+            </tr>
+            <tr>
+              <td class="metric-name">Path Solution Cost</td>
+              <td id="report-d-cost" class="metric-val">0</td>
+              <td id="report-a-cost" class="metric-val">0</td>
+              <td class="metric-desc">Total accumulated cost along the shortest path. Both should match.</td>
+            </tr>
+            <tr>
+              <td class="metric-name">Heuristic Accuracy</td>
+              <td class="metric-val" style="color: var(--text-muted); font-style: italic;">N/A</td>
+              <td id="report-a-heuristic" class="metric-val">0</td>
+              <td class="metric-desc">Average absolute error $|\hat{h}(n) - h^*(n)|$ along shortest path. Lower values indicate tighter bounds.</td>
+            </tr>
+          </tbody>
+        </table>
+        
+        <div class="academic-note" style="margin-top: 1.5rem; padding: 0.75rem 1rem; background: rgba(99, 102, 241, 0.08); border-left: 4px solid var(--color-primary); border-radius: 4px; font-size: 0.8rem; line-height: 1.4;">
+          <strong>Heuristic Efficiency Note:</strong> 
+          A* utilizes a Manhattan distance heuristic as a lower-bound estimate ($\hat{h}(n) \le h^*(n)$). 
+          Since it is consistent and admissible, A* guarantees finding the optimal path while exploring significantly fewer nodes than Dijkstra.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="algorithms.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
